@@ -12,6 +12,17 @@
     <script type="text/python" src="python/main.py"></script>
 </head>
 <body onload="brython()">
+    <dialog class="author-popup" id="author-popup" aria-labelledby="author-popup-title">
+        <div class="author-profile">
+            <img class="author-avatar" src="https://avatars.githubusercontent.com/u/295401784?v=4" alt="Photo de profil GitHub de Loan" width="88" height="88">
+            <h2 id="author-popup-title">Loan</h2>
+            <a class="author-username" href="https://github.com/LoTek2012" target="_blank" rel="noopener noreferrer">@LoTek2012</a>
+        </div>
+        <form method="dialog">
+            <button class="primary-button" type="submit" autofocus>Continuer</button>
+        </form>
+    </dialog>
+
     <header class="site-header">
         <a class="brand" href="./" aria-label="Verbify, accueil">
             <span class="brand-mark" aria-hidden="true">
@@ -37,8 +48,6 @@
                 <span class="verb-total"><strong id="verb-total">—</strong> verbes disponibles</span>
             </div>
             <h2 id="setup-title">Choisis tes verbes</h2>
-            <p class="panel-description">Sélectionne le premier et le dernier verbe. Tous ceux entre les deux seront inclus, dans l'ordre de la liste.</p>
-
             <form id="range-form" class="range-form">
                 <div class="range-fields">
                     <label class="field-group" for="start-verb">
@@ -110,11 +119,14 @@
                 <span class="question-counter" id="verb-list-count"></span>
             </div>
             <h2 id="verb-list-title">Liste des verbes</h2>
-            <p class="panel-description">Retrouve ici toutes les formes et leur traduction.</p>
+            <p class="review-selection-summary" id="review-selection-summary" aria-live="polite">Aucun verbe sélectionné</p>
             <ol class="verb-list" id="verb-list"></ol>
+            <button class="primary-button review-selection-button" id="start-selected-quiz" type="button" disabled>
+                Réviser la sélection <span aria-hidden="true">→</span>
+            </button>
         </section>
 
-        <section class="quiz-panel question-panel" id="question-view" aria-labelledby="question-title" hidden>
+        <section class="quiz-panel question-panel" id="question-view" hidden>
             <div class="question-topline">
                 <button class="back-button" id="back-to-setup" type="button">
                     <span aria-hidden="true">←</span> Changer la sélection
@@ -124,29 +136,25 @@
             <div class="progress-track" id="quiz-progress-track" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                 <span class="progress-fill" id="quiz-progress"></span>
             </div>
-            <p class="question-kicker" id="question-kicker">TRADUCTION FRANÇAISE</p>
-            <h2 class="translation-prompt" id="question-title">être</h2>
-            <p class="question-hint">Écris les formes demandées du verbe.</p>
-
             <form id="answer-form" class="answer-form" novalidate>
                 <div class="answer-fields">
                     <label class="field-group" id="field-group-BV" for="answer-bv">
-                        <span class="field-label">BASE VERBALE <span class="field-example">exemple : go</span></span>
+                        <span class="field-label">BASE VERBALE</span>
                         <input id="answer-bv" name="BV" type="text" placeholder="Ta réponse" autocomplete="off" autocapitalize="none" spellcheck="false" required>
                         <span class="answer-status" id="status-bv" aria-live="polite"></span>
                     </label>
                     <label class="field-group" id="field-group-V-ED" for="answer-past">
-                        <span class="field-label">PRÉTÉRIT <span class="field-example">exemple : went</span></span>
+                        <span class="field-label">PRÉTÉRIT</span>
                         <input id="answer-past" name="V-ED" type="text" placeholder="Ta réponse" autocomplete="off" autocapitalize="none" spellcheck="false" required>
                         <span class="answer-status" id="status-past" aria-live="polite"></span>
                     </label>
                     <label class="field-group" id="field-group-V-EN" for="answer-participle">
-                        <span class="field-label">PARTICIPE PASSÉ <span class="field-example">exemple : gone</span></span>
+                        <span class="field-label">PARTICIPE PASSÉ</span>
                         <input id="answer-participle" name="V-EN" type="text" placeholder="Ta réponse" autocomplete="off" autocapitalize="none" spellcheck="false" required>
                         <span class="answer-status" id="status-participle" aria-live="polite"></span>
                     </label>
                     <label class="field-group" id="field-group-translation" for="answer-translation">
-                        <span class="field-label">TRADUCTION FRANÇAISE <span class="field-example">exemple : aller</span></span>
+                        <span class="field-label">TRADUCTION FRANÇAISE</span>
                         <input id="answer-translation" name="translation" type="text" placeholder="Ta réponse" autocomplete="off" autocapitalize="none" spellcheck="false" required>
                         <span class="answer-status" id="status-translation" aria-live="polite"></span>
                     </label>
@@ -174,7 +182,6 @@
                 <p class="panel-kicker">QUIZ TERMINÉ</p>
             </div>
             <h2 id="results-title">C'est fini !</h2>
-            <p class="panel-description">Voici ton résultat. Tu peux refaire le quiz autant de fois que tu veux.</p>
             <div class="score-card">
                 <div class="score-ring" id="score-ring" role="img" aria-label="Score de 0 %">
                     <div class="score-ring-center"><strong id="score-percentage">0%</strong><span>de réussite</span></div>
@@ -204,5 +211,13 @@
             <span><a href="https://github.com/LoTek2012" target="_blank" rel="noopener noreferrer">By Loan</a></span>
         </footer>
     </main>
+    <script>
+        const authorPopupKey = "verbify-author-popup-profile-seen";
+        const authorPopup = document.getElementById("author-popup");
+        if (window.localStorage.getItem(authorPopupKey) !== "true") {
+            authorPopup.showModal();
+            window.localStorage.setItem(authorPopupKey, "true");
+        }
+    </script>
 </body>
 </html>

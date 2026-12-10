@@ -5,16 +5,11 @@ from browser import ajax, console, document, html
 
 
 KNOWN_FORMS = ("translation", "BV", "V-ED", "V-EN")
-KNOWN_FORM_LABELS = {
-    "translation": "traduction française",
-    "BV": "base verbale",
-    "V-ED": "prétérit",
-    "V-EN": "participe passé",
-}
 JSON_PATH = "data/verbs_list.json"
 
 verbs = []
 selected_verbs = []
+review_checkboxes = []
 answers = []
 current_index = 0
 has_checked_answer = False
@@ -33,6 +28,18 @@ answer_fields = [
 def show_view(view_id):
     for candidate in ("setup-view", "verb-list-view", "question-view", "results-view"):
         document[candidate].hidden = candidate != view_id
+
+
+def update_review_selection(*_args):
+    selected_count = sum(1 for checkbox in review_checkboxes if checkbox.checked)
+    if selected_count:
+        suffix = "s" if selected_count != 1 else ""
+        document["review-selection-summary"].text = (
+            "{} verbe{} sélectionné{}".format(selected_count, suffix, suffix)
+        )
+    else:
+        document["review-selection-summary"].text = "Aucun verbe sélectionné"
+    document["start-selected-quiz"].disabled = selected_count == 0
 
 
 def build_verb_list_item(verb):
@@ -54,6 +61,15 @@ def build_verb_list_item(verb):
     content <= name
     content <= details
     item = html.LI(Class="verb-list-item")
+    checkbox = html.INPUT(type="checkbox", Class="verb-list-checkbox")
+    checkbox.value = str(verb["index"])
+    checkbox.setAttribute(
+        "aria-label",
+        "Sélectionner {} pour révision".format(verb["name"]),
+    )
+    checkbox.bind("change", update_review_selection)
+    review_checkboxes.append(checkbox)
+    item <= checkbox
     item <= number
     item <= content
     return item
@@ -134,11 +150,16 @@ def reset_answer_form():
     for key, input_id, status_id in answer_fields:
         answer_input = document[input_id]
         is_known = key == current_known_form
-        document["field-group-{}".format(key)].hidden = is_known
+        document["field-group-{}".format(key)].hidden = False
         answer_input.required = not is_known
-        answer_input.value = ""
-        answer_input.disabled = False
-        answer_input.removeAttribute("aria-invalid")
+        
+        if is_known :
+            answer_input.value = format_answers(selected_verbs[current_index]["conjugations"][key])
+            answer_input.disabled = True
+        else :
+            answer_input.value = ''
+            answer_input.disabled = False
+
         set_class(answer_input, "is-correct", False)
         set_class(answer_input, "is-incorrect", False)
         document[status_id].text = ""
@@ -160,16 +181,11 @@ def show_question():
         show_results()
         return
 
-    verb = selected_verbs[current_index]
     if known_mode == "random":
         current_known_form = random.choice(KNOWN_FORMS)
     else:
         current_known_form = fixed_known_form
 
-    document["question-kicker"].text = f"{KNOWN_FORM_LABELS[current_known_form].upper()}"
-    document["question-title"].text = format_answers(
-        verb["conjugations"][current_known_form]
-    )
     reset_answer_form()
     update_progress()
     show_view("question-view")
@@ -231,11 +247,6 @@ def show_results():
         "conic-gradient(#9fc66c {}%, #e9eee2 {}%)".format(percentage, percentage)
     )
     score_ring.setAttribute("aria-label", "Score de {} %".format(percentage))
-    document["results-range"].text = "{} → {}".format(
-        selected_verbs[0]["name"],
-        selected_verbs[-1]["name"],
-    )
-
     if percentage == 100:
         message = "C'est parfait !"
     elif percentage >= 70:
@@ -257,9 +268,30 @@ def show_results():
     document["retry-quiz"].focus()
 
 
-def start_quiz(event):
+def launch_quiz(verbs_to_review, custom_selection=False):
     global selected_verbs, answers, current_index, known_mode, fixed_known_form
 
+    selected_verbs = verbs_to_review
+    answers = []
+    current_index = 0
+    known_mode = document["known-mode"].value
+    fixed_known_form = document["known-form"].value
+    document["setup-error"].hidden = True
+    if custom_selection:
+        count = len(selected_verbs)
+        suffix = "s" if count != 1 else ""
+        document["results-range"].text = (
+            "Sélection personnalisée · {} verbe{}".format(count, suffix)
+        )
+    else:
+        document["results-range"].text = "{} → {}".format(
+            selected_verbs[0]["name"],
+            selected_verbs[-1]["name"],
+        )
+    show_question()
+
+
+def start_quiz(event):
     event.preventDefault()
     first = int(document["start-verb"].value)
     last = int(document["end-verb"].value)
@@ -270,21 +302,32 @@ def start_quiz(event):
         setup_error.hidden = False
         return
 
-    selected_verbs = [
+    selected = [
         verb for verb in verbs
         if first <= verb["index"] <= last
     ]
-    if not selected_verbs:
+    if not selected:
         setup_error.text = "Aucun verbe n'a été trouvé dans cette plage."
         setup_error.hidden = False
         return
 
-    answers = []
-    current_index = 0
-    known_mode = document["known-mode"].value
-    fixed_known_form = document["known-form"].value
-    setup_error.hidden = True
-    show_question()
+    launch_quiz(selected)
+
+
+def start_selected_quiz(event):
+    event.preventDefault()
+    selected_indices = {
+        checkbox.value for checkbox in review_checkboxes if checkbox.checked
+    }
+    selected = [
+        verb for verb in verbs
+        if str(verb["index"]) in selected_indices
+    ]
+    if not selected:
+        document["review-selection-summary"].text = "Coche au moins un verbe à réviser."
+        return
+
+    launch_quiz(selected, custom_selection=True)
 
 
 def check_answer(event):
@@ -323,7 +366,6 @@ def check_answer(event):
             correct_count += 1
 
         answer_input.disabled = True
-        answer_input.setAttribute("aria-invalid", str(not is_correct).lower())
         set_class(answer_input, "is-correct", is_correct)
         set_class(answer_input, "is-incorrect", not is_correct)
         if is_correct:
@@ -479,8 +521,10 @@ def on_verbs_loaded(request):
         document["verb-list-count"].text = "{} verbes".format(len(verbs))
         verb_list = document["verb-list"]
         verb_list.clear()
+        review_checkboxes.clear()
         for verb in verbs:
             verb_list <= build_verb_list_item(verb)
+        update_review_selection()
         update_range_summary()
     except (ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
         console.error(error)
@@ -503,6 +547,7 @@ document["skip-question"].bind("click", skip_question)
 document["next-question"].bind("click", next_question)
 document["back-to-setup"].bind("click", return_to_setup)
 document["show-verb-list"].bind("click", show_verb_list)
+document["start-selected-quiz"].bind("click", start_selected_quiz)
 document["back-to-setup-from-list"].bind("click", return_to_setup_from_list)
 document["retry-quiz"].bind("click", return_to_setup)
 document["theme-toggle"].bind("click", toggle_theme)
