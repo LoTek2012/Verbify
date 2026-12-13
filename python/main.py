@@ -396,6 +396,10 @@ def check_answer(event):
         )
     feedback.hidden = False
 
+    show_next_question_button()
+
+
+def show_next_question_button():
     document["check-answer"].hidden = True
     document["skip-question"].hidden = True
     next_button = document["next-question"]
@@ -408,19 +412,43 @@ def check_answer(event):
 
 
 def skip_question(event):
-    global current_index
+    global has_checked_answer
 
     event.preventDefault()
     if has_checked_answer:
         return
 
+    document["answer-error"].hidden = True
+    verb = selected_verbs[current_index]
+    for key, input_id, status_id in answer_fields:
+        if key == current_known_form:
+            continue
+
+        answer_input = document[input_id]
+        answer_input.value = format_answers(verb["conjugations"][key])
+        answer_input.disabled = True
+        set_class(answer_input, "is-correct", False)
+        set_class(answer_input, "is-incorrect", True)
+        document[status_id].text = "Réponse : {}".format(
+            format_answers(verb["conjugations"][key])
+        )
+
     answers.append({
-        "verb": selected_verbs[current_index],
+        "verb": verb,
         "mastered": False,
         "skipped": True,
     })
-    current_index += 1
-    show_question()
+    has_checked_answer = True
+
+    feedback = document["answer-feedback"]
+    set_class(feedback, "is-correct", False)
+    set_class(feedback, "is-incorrect", True)
+    document["feedback-title"].text = "Verbe passé"
+    document["feedback-copy"].text = (
+        "Voici toutes les bonnes réponses. Compare-les, puis continue."
+    )
+    feedback.hidden = False
+    show_next_question_button()
 
 
 def next_question(event):
